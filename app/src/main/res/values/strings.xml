@@ -823,4 +823,6 @@
     <string name="widget_connect">Connect</string>
     <string name="widget_disconnect">Disconnect</string>
     <string name="widget_description">Connect and disconnect tunnels from your home screen</string>
+    <string name="aether_warp">Aether WARP</string>
+    <string name="aether_warp_desc">MASQUE HTTP/3 with WireGuard/AmneziaWG handshake helper</string>
 </resources>
