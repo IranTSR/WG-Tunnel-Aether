@@ -118,8 +118,11 @@ class AetherVpnService : VpnService(), KoinComponent {
             AetherState.status = "Starting WG/AWG handshake helper…"
             AetherState.log("Helper config: ${tunnelConfig.name}")
 
-            // Free the VPN interface and proxy ports from any tunnel the app had running.
+            // Free the VPN interface and proxy ports from any tunnel the app had running, and
+            // switch off the kill switch so the helper runs on the plain userspace proxy path
+            // (the kill switch's own TUN would be revoked by our VPN interface below).
             runBlocking { tunnelProvider.stopActiveTunnels() }
+            runCatching { runBlocking { tunnelProvider.disableLockDown() } }
 
             val proxyConfig =
                 ProxyConfig(
@@ -153,6 +156,10 @@ class AetherVpnService : VpnService(), KoinComponent {
                 )
             }
             helperTunnelId = tunnelId
+            if (stopping) {
+                stopAll("Stopped")
+                return
+            }
             AetherState.log(
                 "WG/AWG handshake helper is up on socks5://$HELPER_HOST:$HELPER_SOCKS_PORT",
             )
@@ -245,7 +252,15 @@ class AetherVpnService : VpnService(), KoinComponent {
             )
             val fd = tun.detachFd()
             tunFd = null
-            if (!TProxyService.TProxyStartService(hevConfig.absolutePath, fd)) {
+            var hevStarted = false
+            for (attempt in 0 until 10) {
+                if (TProxyService.TProxyStartService(hevConfig.absolutePath, fd)) {
+                    hevStarted = true
+                    break
+                }
+                Thread.sleep(300)
+            }
+            if (!hevStarted) {
                 throw IllegalStateException("hev-socks5-tunnel failed to start")
             }
 
