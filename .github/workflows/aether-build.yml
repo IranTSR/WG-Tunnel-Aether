@@ -1,13 +1,132 @@
 name: aether-build
+
 on:
   workflow_dispatch:
   push:
-    branches: [aether-warp, master]
-    paths: [".github/workflows/aether-build.yml"]
+    branches: [master, aether-warp]
+    paths:
+      - "app/**"
+      - "gradle/**"
+      - "buildSrc/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
+      - ".github/workflows/aether-build.yml"
+
 permissions:
   contents: write
+
+env:
+  AETHER_VERSION: v2.5.0
+  AETHER_ARM64_SHA256: 24e5ada7cab528da4c876c6686c3b67f3500a70e4a146139f18a620800c12c5f
+  RELEASE_TAG: v5.13.0-aether.1
+  RELEASE_NAME: "WG Tunnel Aether v5.13.0-aether.1"
+  RELEASE_APK_BASE: wgtunnel-aether-v5.13.0-aether.1
+
 jobs:
-  probe:
+  build:
     runs-on: ubuntu-latest
     steps:
-      - run: echo "probe ok"
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Verify bundled Aether core binary
+        run: |
+          set -euo pipefail
+          BIN=app/src/main/jniLibs/arm64-v8a/libaether.so
+          test -f "$BIN"
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o aether.tar.gz "https://github.com/CluvexStudio/Aether/releases/download/${AETHER_VERSION}/aether-android-arm64.tar.gz"
+          echo "${AETHER_ARM64_SHA256}  aether.tar.gz" | sha256sum -c -
+          mkdir -p aether-extract && tar -xzf aether.tar.gz -C aether-extract
+          sha256sum aether-extract/aether "$GITHUB_WORKSPACE/$BIN"
+          cmp aether-extract/aether "$GITHUB_WORKSPACE/$BIN"
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Decode signing keystore
+        env:
+          KEYSTORE: ${{ secrets.KEYSTORE }}
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE"
+          echo "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/wgtunnel-aether.jks"
+          echo "KEY_STORE_PATH=$RUNNER_TEMP/wgtunnel-aether.jks" >> "$GITHUB_ENV"
+
+      - name: Build release APK
+        env:
+          SIGNING_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SIGNING_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+          SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+        run: ./gradlew :app:assembleFdroidRelease --stacktrace
+
+      - name: Verify APKs (libaether, extractNativeLibs, signature)
+        run: |
+          set -euo pipefail
+          OUT=app/build/outputs/apk/fdroid/release
+          ls -l "$OUT"
+          UNIVERSAL="$(ls "$OUT"/*.apk | grep -v -- '-arm' | head -1)"
+          ARM64="$(ls "$OUT"/*-arm64.apk | head -1)"
+          echo "UNIVERSAL=$UNIVERSAL" >> "$GITHUB_ENV"
+          echo "ARM64=$ARM64" >> "$GITHUB_ENV"
+          for apk in "$UNIVERSAL" "$ARM64"; do
+            echo "== $apk"
+            unzip -l "$apk" | grep -E "libaether|hev-socks5-tunnel|libam-go" || true
+            unzip -l "$apk" | grep -q "lib/arm64-v8a/libaether.so"
+            unzip -l "$apk" | grep -q "lib/arm64-v8a/libhev-socks5-tunnel.so"
+          done
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)"
+          "$APKSIGNER" verify --print-certs "$UNIVERSAL" | head -6
+          "$APKSIGNER" verify --print-certs "$ARM64" | head -6
+          AAPT2="$(find "$ANDROID_HOME/build-tools" -name aapt2 | sort -V | tail -1)"
+          "$AAPT2" dump xmltree --file AndroidManifest.xml "$UNIVERSAL" | grep -i "extractNativeLibs" || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wgtunnel-aether-apk
+          path: app/build/outputs/apk/fdroid/release/*.apk
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p release
+          cp "$UNIVERSAL" "release/${RELEASE_APK_BASE}-universal.apk"
+          cp "$ARM64" "release/${RELEASE_APK_BASE}-arm64.apk"
+          (cd release && sha256sum *.apk > SHA256SUMS.txt)
+          cat > notes.md <<'NOTES'
+          WG Tunnel (fork) with **Aether WARP** mode: MASQUE over HTTP/3 using a saved
+          WireGuard / AmneziaWG config as the `--handshake-via` helper.
+
+          - Open **Settings → App mode / Tunnel → Aether WARP**.
+          - Pick a saved WireGuard/AmneziaWG config (e.g. `wg-mashti` → NL).
+          - Tap **CONNECT**. The initial HTTP/3 handshake to Cloudflare WARP goes through that
+            config's userspace WG/AWG tunnel (`--masque --h3 --handshake-via socks5://127.0.0.1:25350`),
+            so WARP assigns an exit in that config's country; Aether then migrates the QUIC
+            connection to your direct line at full speed while the exit stays abroad.
+          - The temporary WG/AWG userspace proxy is torn down on disconnect.
+
+          Aether core: v2.5.0 android-arm64 (CluvexStudio/Aether, AGPL-3.0).
+          `arm64` APK is for 64-bit ARM devices (required by the Aether core); `universal` also
+          carries armeabi-v7a native libs.
+
+          Persian: حالت **Aether WARP** در «تنظیمات» اضافه شده است؛ کانفیگ WireGuard/AmneziaWG
+          ذخیره‌شده را به‌عنوان دست‌دهی اولیه (handshake-via) انتخاب کنید تا خروجی WARP در کشور آن
+          کانفیگ قرار بگیرد و سپس ترافیک مستقیم و با سرعت کامل عبور کند.
+          NOTES
+          if gh release view "$RELEASE_TAG" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" release/* -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$RELEASE_TAG" release/* -R "$GITHUB_REPOSITORY" \
+              --title "$RELEASE_NAME" --notes-file notes.md
+          fi
