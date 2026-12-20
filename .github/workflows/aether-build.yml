@@ -1,0 +1,13 @@
+name: aether-build
+on:
+  workflow_dispatch:
+  push:
+    branches: [aether-warp, master]
+    paths: [".github/workflows/aether-build.yml"]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "probe ok"
