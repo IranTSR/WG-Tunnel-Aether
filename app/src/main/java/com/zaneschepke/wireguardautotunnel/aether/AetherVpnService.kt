@@ -89,7 +89,7 @@ class AetherVpnService : VpnService(), KoinComponent {
             ) {
                 throw IllegalStateException(
                     "Aether core is built for arm64 devices only (this device: " +
-                        Build.SUPPORTED_ABIS.joinToString()),
+                        Build.SUPPORTED_ABIS.joinToString(),
                 )
             }
             val binary = File(applicationInfo.nativeLibraryDir, "libaether.so")

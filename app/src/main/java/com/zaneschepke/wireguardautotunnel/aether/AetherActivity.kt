@@ -226,7 +226,7 @@ class AetherActivity : AppCompatActivity(), KoinComponent {
         )
 
         // ---- Options ----
-        sniEdit =
+        val sniField =
             EditText(this).apply {
                 hint = "auto"
                 setText(AetherPrefs.sni(this@AetherActivity))
@@ -238,6 +238,7 @@ class AetherActivity : AppCompatActivity(), KoinComponent {
                 background = rounded(surface2, 12, outline)
                 setPadding(dp(12), dp(10), dp(12), dp(10))
             }
+        sniEdit = sniField
         root.addView(
             card(
                 LinearLayout(this).apply {
@@ -276,7 +277,7 @@ class AetherActivity : AppCompatActivity(), KoinComponent {
                         text("MASQUE SNI (blank = auto)", 12.5f, textMuted, bold = true)
                             .apply { setPadding(0, dp(10), 0, dp(4)) },
                     )
-                    addView(sniEdit)
+                    addView(sniField)
                 },
             ),
         )
