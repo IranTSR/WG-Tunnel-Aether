@@ -146,6 +146,26 @@
             </intent-filter>
         </activity>
 
+        <!-- Aether WARP: MASQUE HTTP/3 with a WireGuard/AmneziaWG handshake helper -->
+        <activity
+            android:name=".aether.AetherActivity"
+            android:exported="false"
+            android:label="Aether WARP"
+            android:theme="@style/Theme.WireguardAutoTunnel" />
+
+        <service
+            android:name=".aether.AetherVpnService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Aether WARP tunnel (MASQUE HTTP/3)" />
+        </service>
+
         <activity
             android:name=".core.shortcut.ShortcutsActivity"
             android:enabled="true"

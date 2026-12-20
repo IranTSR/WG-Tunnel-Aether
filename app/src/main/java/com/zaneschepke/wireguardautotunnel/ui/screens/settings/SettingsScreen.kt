@@ -14,6 +14,7 @@ import androidx.compose.material.icons.outlined.Android
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.MonitorHeart
+import androidx.compose.material.icons.outlined.RocketLaunch
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.SettingsBackupRestore
 import androidx.compose.material.icons.outlined.Tune
@@ -39,9 +40,11 @@ import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.unit.dp
+import android.content.Intent
 import com.dokar.sonner.ToastType
 import com.zaneschepke.wireguardautotunnel.MainActivity
 import com.zaneschepke.wireguardautotunnel.R
+import com.zaneschepke.wireguardautotunnel.aether.AetherActivity
 import com.zaneschepke.wireguardautotunnel.domain.enums.TunnelMode
 import com.zaneschepke.wireguardautotunnel.ui.LocalIsAndroidTV
 import com.zaneschepke.wireguardautotunnel.ui.LocalNavController
@@ -207,6 +210,14 @@ fun SettingsScreen(
                     }
                 },
                 modifier = Modifier.focusRequester(focusRequester),
+            )
+            SurfaceRow(
+                leading = { Icon(Icons.Outlined.RocketLaunch, contentDescription = null) },
+                title = stringResource(R.string.aether_warp),
+                description = { DescriptionText(stringResource(R.string.aether_warp_desc)) },
+                onClick = {
+                    context.startActivity(Intent(context, AetherActivity::class.java))
+                },
             )
             SurfaceRow(
                 leading = {

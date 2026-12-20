@@ -48,6 +48,7 @@ Auto-tunneling, multihop, a tunnel-independent kill switch, encrypted and split 
 - **Reliable connections:** Traffic is protected from the moment a tunnel starts. Tunnels recover from network changes, server address changes, and IPv6 failures without dropping protection.
 - **Split tunneling:** Choose which apps use the tunnel.
 - **Local proxy:** Use a tunnel as a local SOCKS5 or HTTP proxy, to run it alongside another VPN or share it with other devices.
+- **Aether WARP (this fork):** MASQUE over HTTP/3 (Aether core v2.5.0, arm64) with a saved WireGuard/AmneziaWG config as the `--handshake-via` helper (`Settings → Aether WARP`). The initial QUIC handshake leaves through the chosen config's userspace WG/AWG tunnel (SOCKS5 + UDP ASSOCIATE on `127.0.0.1:25350`, no VPN interface), so WARP assigns an exit in that config's country; Aether then migrates the connection to the direct line at full speed while the exit stays abroad. The helper is torn down on disconnect. See the [Releases](../../releases) for the built APK.
 
 Also includes a widget, Quick Settings tiles, app shortcuts, Tasker and MacroDroid automation, app lock, Android TV support, and more. See the [full feature list](https://wgtunnel.com/docs/features) on the website.
 
