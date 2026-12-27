@@ -8,6 +8,8 @@ import com.wgtunnel.parser.Config
 import com.wgtunnel.parser.ConfigReconciler
 import com.zaneschepke.wireguardautotunnel.R
 import com.zaneschepke.wireguardautotunnel.core.event.TunnelErrorEvent
+import com.zaneschepke.wireguardautotunnel.core.tunnel.SiteSplitResolver
+import com.zaneschepke.wireguardautotunnel.core.tunnel.SiteSplitRouteCalculator
 import com.zaneschepke.wireguardautotunnel.core.tunnel.StrictSplitDefaults
 import com.zaneschepke.wireguardautotunnel.core.tunnel.TunnelProvider
 import com.zaneschepke.wireguardautotunnel.data.repository.RoomDnsSettingsRepository
@@ -26,6 +28,7 @@ import com.zaneschepke.wireguardautotunnel.domain.repository.GlobalEffectReposit
 import com.zaneschepke.wireguardautotunnel.domain.repository.LockdownSettingsRepository
 import com.zaneschepke.wireguardautotunnel.domain.repository.MonitoringSettingsRepository
 import com.zaneschepke.wireguardautotunnel.domain.repository.ProxySettingsRepository
+import com.zaneschepke.wireguardautotunnel.domain.repository.SiteSplitTunnelRepository
 import com.zaneschepke.wireguardautotunnel.domain.repository.TunnelRepository
 import com.zaneschepke.wireguardautotunnel.domain.sideeffect.GlobalSideEffect
 import com.zaneschepke.wireguardautotunnel.service.ServiceManager
@@ -62,6 +65,7 @@ class TunnelCoordinator(
     proxyRepository: ProxySettingsRepository,
     lockdownModeRepository: LockdownSettingsRepository,
     private val appStateRepository: AppStateRepository,
+    private val siteSplitTunnelRepository: SiteSplitTunnelRepository,
     private val strictSplitDefaults: StrictSplitDefaults,
     scope: CoroutineScope,
 ) {
@@ -305,10 +309,36 @@ class TunnelCoordinator(
                 null
             }
 
-        val runConfig =
+        val baseRunConfig =
             if (policy.hasAnyOverrides) {
                 ConfigReconciler.reconcileConfig(config, globalConfig, policy)
             } else config
+
+        val siteSplitSourceId =
+            if (settings.isGlobalSplitTunnelEnabled) {
+                tunnelRepository.globalTunnelFlow.firstOrNull()?.id ?: tunnelConfig.id
+            } else {
+                tunnelConfig.id
+            }
+        val siteSplitConfig = siteSplitTunnelRepository.getConfig(siteSplitSourceId)
+        val runConfig =
+            if (siteSplitConfig.isActive) {
+                val resolvedCidrs = SiteSplitResolver.resolve(siteSplitConfig)
+                if (resolvedCidrs.isEmpty()) {
+                    log.w {
+                        "Site split tunnel is active for tunnel ${tunnelConfig.name} but resolved 0 CIDRs; keeping base config"
+                    }
+                    baseRunConfig
+                } else {
+                    SiteSplitRouteCalculator.applyToConfig(
+                        baseRunConfig,
+                        siteSplitConfig,
+                        resolvedCidrs,
+                    )
+                }
+            } else {
+                baseRunConfig
+            }
 
         settings = strictSplitDefaults.beforeStart(settings, runConfig)
 

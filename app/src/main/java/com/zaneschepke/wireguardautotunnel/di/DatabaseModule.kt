@@ -13,6 +13,7 @@ import com.zaneschepke.wireguardautotunnel.data.migrations.MIGRATION_25_26
 import com.zaneschepke.wireguardautotunnel.data.migrations.MIGRATION_28_29
 import com.zaneschepke.wireguardautotunnel.data.migrations.MIGRATION_44_45
 import com.zaneschepke.wireguardautotunnel.data.repository.DataStoreAppStateRepository
+import com.zaneschepke.wireguardautotunnel.data.repository.DataStoreSiteSplitTunnelRepository
 import com.zaneschepke.wireguardautotunnel.data.repository.InstalledAndroidPackageRepository
 import com.zaneschepke.wireguardautotunnel.data.repository.RoomAutoTunnelSettingsRepository
 import com.zaneschepke.wireguardautotunnel.data.repository.RoomDisplaySettingsRepository
@@ -40,6 +41,7 @@ import com.zaneschepke.wireguardautotunnel.domain.repository.NotificationSetting
 import com.zaneschepke.wireguardautotunnel.domain.repository.ProxySettingsRepository
 import com.zaneschepke.wireguardautotunnel.domain.repository.SecuritySettingsRepository
 import com.zaneschepke.wireguardautotunnel.domain.repository.SettingsStore
+import com.zaneschepke.wireguardautotunnel.domain.repository.SiteSplitTunnelRepository
 import com.zaneschepke.wireguardautotunnel.domain.repository.TunnelGroupRepository
 import com.zaneschepke.wireguardautotunnel.domain.repository.TunnelRepository
 import org.koin.android.ext.koin.androidContext
@@ -91,6 +93,7 @@ val databaseModule = module {
     single<AppStateRepository> {
         DataStoreAppStateRepository(get(), get(named(Scope.APPLICATION)), get(named(Dispatcher.IO)))
     }
+    single<SiteSplitTunnelRepository> { DataStoreSiteSplitTunnelRepository(get()) }
     singleOf(::RoomAutoTunnelSettingsRepository) bind AutoTunnelSettingsRepository::class
     singleOf(::RoomDnsSettingsRepository) bind DnsSettingsRepository::class
     singleOf(::RoomLockdownSettingsRepository) bind LockdownSettingsRepository::class

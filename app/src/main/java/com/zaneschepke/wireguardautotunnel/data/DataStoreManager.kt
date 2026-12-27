@@ -36,6 +36,7 @@ class DataStoreManager(
         val strictSplitNotice = stringPreferencesKey("STRICT_SPLIT_NOTICE")
         val lastActiveTunnelIds = stringPreferencesKey("LAST_ACTIVE_TUNNEL_IDS")
         val lastUsedTunnelIds = stringPreferencesKey("LAST_USED_TUNNEL_IDS")
+        val siteSplitTunnelConfigs = stringPreferencesKey("SITE_SPLIT_TUNNEL_CONFIGS")
     }
 
     suspend fun init() {

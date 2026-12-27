@@ -95,6 +95,13 @@ fun SplitTunnelScreen(
             viewModel.togglePackage(appPackage, enabled)
         },
         showSystemApps = showSystemApps,
+        siteSplitMode = uiState.siteSplitMode,
+        siteSplitEntries = uiState.siteSplitEntries,
+        siteSplitInvalidEntry = uiState.siteSplitInvalidEntry,
+        onSiteSplitModeChange = viewModel::setSiteSplitMode,
+        onAddSiteSplitEntries = viewModel::addSiteSplitEntries,
+        onRemoveSiteSplitEntry = viewModel::removeSiteSplitEntry,
+        onClearSiteSplitError = viewModel::clearSiteSplitError,
         globalOverride = uiState.globalOverride,
         strictSplitEnabled = uiState.strictSplitEnabled,
         onStrictSplitClick = { navController.push(Route.Advanced) },

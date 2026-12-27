@@ -14,9 +14,12 @@ import com.wgtunnel.backend.model.ProxyConfig
 import com.wgtunnel.hevtunnel.TProxyService
 import com.wgtunnel.parser.AmneziaConfigNormalizer
 import com.zaneschepke.wireguardautotunnel.R
+import com.zaneschepke.wireguardautotunnel.core.tunnel.SiteSplitResolver
+import com.zaneschepke.wireguardautotunnel.core.tunnel.SiteSplitRouteCalculator
 import com.zaneschepke.wireguardautotunnel.core.tunnel.TunnelProvider
 import com.zaneschepke.wireguardautotunnel.domain.repository.GeneralSettingRepository
 import com.zaneschepke.wireguardautotunnel.domain.repository.MonitoringSettingsRepository
+import com.zaneschepke.wireguardautotunnel.domain.repository.SiteSplitTunnelRepository
 import com.zaneschepke.wireguardautotunnel.domain.repository.TunnelRepository
 import java.io.File
 import java.io.IOException
@@ -25,6 +28,7 @@ import java.net.Socket
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.runBlocking
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
@@ -52,6 +56,7 @@ class AetherVpnService : VpnService(), KoinComponent {
     private val tunnelRepository: TunnelRepository by inject()
     private val generalSettingRepository: GeneralSettingRepository by inject()
     private val monitoringSettingsRepository: MonitoringSettingsRepository by inject()
+    private val siteSplitTunnelRepository: SiteSplitTunnelRepository by inject()
     private val tunnelProvider: TunnelProvider by inject()
 
     @Volatile private var stopping = false
@@ -208,14 +213,33 @@ class AetherVpnService : VpnService(), KoinComponent {
             if (stopping) return
 
             AetherState.status = "Starting VPN tunnel…"
+            val siteSplitSourceId =
+                if (generalSettings.isGlobalSplitTunnelEnabled) {
+                    runBlocking { tunnelRepository.globalTunnelFlow.firstOrNull()?.id } ?: tunnelId
+                } else {
+                    tunnelId
+                }
+            val siteSplitConfig =
+                runBlocking { siteSplitTunnelRepository.getConfig(siteSplitSourceId) }
+            val vpnRoutes =
+                if (siteSplitConfig.isActive) {
+                    val resolved = runBlocking { SiteSplitResolver.resolve(siteSplitConfig) }
+                    AetherState.log(
+                        "Site split (${siteSplitConfig.mode.name}): resolved ${resolved.size} CIDRs",
+                    )
+                    SiteSplitRouteCalculator.computeIpv4VpnRoutes(siteSplitConfig, resolved)
+                } else {
+                    listOf("0.0.0.0" to 0)
+                }
+
             val builder =
                 Builder()
                     .setSession("WG Tunnel Aether")
                     .setMtu(1400)
                     .addAddress("172.19.0.1", 30)
-                    .addRoute("0.0.0.0", 0)
                     .addDnsServer("1.1.1.1")
                     .addDnsServer("8.8.8.8")
+            vpnRoutes.forEach { (addr, prefix) -> builder.addRoute(addr, prefix) }
             try {
                 // The core and the helper run under our uid; keep our own traffic out of the TUN
                 // so neither loops back into the Aether tunnel.

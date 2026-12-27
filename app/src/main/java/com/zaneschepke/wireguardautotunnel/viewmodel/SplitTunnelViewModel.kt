@@ -8,10 +8,14 @@ import com.zaneschepke.wireguardautotunnel.R
 import com.zaneschepke.wireguardautotunnel.core.orchestration.TunnelCoordinator
 import com.zaneschepke.wireguardautotunnel.domain.enums.TunnelMode
 import com.zaneschepke.wireguardautotunnel.domain.model.GeneralSettings
+import com.zaneschepke.wireguardautotunnel.domain.model.SiteSplitConfig
+import com.zaneschepke.wireguardautotunnel.domain.model.SiteSplitEntryParser
+import com.zaneschepke.wireguardautotunnel.domain.model.SiteSplitMode
 import com.zaneschepke.wireguardautotunnel.domain.model.TunnelConfig
 import com.zaneschepke.wireguardautotunnel.domain.repository.GeneralSettingRepository
 import com.zaneschepke.wireguardautotunnel.domain.repository.GlobalEffectRepository
 import com.zaneschepke.wireguardautotunnel.domain.repository.InstalledPackageRepository
+import com.zaneschepke.wireguardautotunnel.domain.repository.SiteSplitTunnelRepository
 import com.zaneschepke.wireguardautotunnel.domain.repository.TunnelRepository
 import com.zaneschepke.wireguardautotunnel.domain.sideeffect.GlobalSideEffect
 import com.zaneschepke.wireguardautotunnel.ui.screens.tunnels.splittunnel.state.SplitBehavior
@@ -33,6 +37,7 @@ class SplitTunnelViewModel(
     private val globalEffectRepository: GlobalEffectRepository,
     private val settingsRepository: GeneralSettingRepository,
     private val tunnelCoordinator: TunnelCoordinator,
+    private val siteSplitTunnelRepository: SiteSplitTunnelRepository,
     val tunnelId: Int,
 ) : OrbitContainerHost<SplitTunnelUiState, SplitTunnelUiState, Nothing>, ViewModel() {
 
@@ -48,7 +53,9 @@ class SplitTunnelViewModel(
             val currentTunnelFlow =
                 tunnelRepository.flow.map { list -> list.firstOrNull { it.id == tunnelId } }
 
-            // Seed the app sets once, inside reduce. Later emissions must not replace them.
+            val siteSplitFlow = siteSplitTunnelRepository.configFlow(tunnelId)
+
+            // Seed the app sets and site split config once, inside reduce. Later emissions must not replace them.
             combine(
                     combine(packagesFlow, tunnelsFlow, currentTunnelFlow) {
                         packages,
@@ -56,17 +63,19 @@ class SplitTunnelViewModel(
                         tunnel ->
                         Triple(packages, tunnels, tunnel)
                     },
-                    combine(settingsRepository.flow, tunnelRepository.globalTunnelFlow) {
-                        settings,
-                        global ->
-                        settings to global
+                    combine(
+                        settingsRepository.flow,
+                        tunnelRepository.globalTunnelFlow,
+                        siteSplitFlow,
+                    ) { settings, global, siteSplit ->
+                        Triple(settings, global, siteSplit)
                     },
                     tunnelCoordinator.backendStatus,
-                ) { lists, settingsAndGlobal, status ->
-                    Triple(lists, settingsAndGlobal, status)
+                ) { lists, settingsGlobalAndSite, status ->
+                    Triple(lists, settingsGlobalAndSite, status)
                 }
-                .collect { (lists, settingsAndGlobal, status) ->
-                    val (settings, globalTunnel) = settingsAndGlobal
+                .collect { (lists, settingsGlobalAndSite, status) ->
+                    val (settings, globalTunnel, siteSplit) = settingsGlobalAndSite
                     reduce {
                         val (packages, tunnels, incoming) = lists
                         val tunnel = incoming ?: state.tunnel
@@ -90,6 +99,8 @@ class SplitTunnelViewModel(
                                 activeBehavior = splitBehaviorOf(included, excluded),
                                 includedPackages = included,
                                 excludedPackages = excluded,
+                                siteSplitMode = siteSplit.mode,
+                                siteSplitEntries = siteSplit.entries,
                                 needsRestart = restart,
                                 globalOverride = override,
                                 strictSplitEnabled = strict,
@@ -165,6 +176,13 @@ class SplitTunnelViewModel(
         val updatedTunnel =
             tunnel.copy(quickConfig = updatedConfig.withName(tunnel.name).asQuickString())
         tunnelRepository.save(updatedTunnel)
+        siteSplitTunnelRepository.saveConfig(
+            updatedTunnel.id,
+            SiteSplitConfig(
+                mode = current.siteSplitMode,
+                entries = current.siteSplitEntries,
+            ),
+        )
         if (restart) {
             if (updatedTunnel.isGlobalConfig) {
                 tunnelCoordinator.restartActiveTunnels()
@@ -184,6 +202,46 @@ class SplitTunnelViewModel(
 
     fun setActiveBehavior(behavior: SplitBehavior) = intent {
         reduce { state.copy(activeBehavior = behavior) }
+    }
+
+    fun setSiteSplitMode(mode: SiteSplitMode) = intent {
+        reduce { state.copy(siteSplitMode = mode) }
+    }
+
+    fun addSiteSplitEntries(rawInput: String): Unit {
+        intent {
+            val tokens = SiteSplitEntryParser.splitRawEntries(rawInput)
+            if (tokens.isEmpty()) return@intent
+            val valid = mutableListOf<String>()
+            var firstInvalid: String? = null
+            for (token in tokens) {
+                val parsed = SiteSplitEntryParser.parse(token)
+                if (parsed != null) {
+                    valid.add(parsed.normalized)
+                } else if (firstInvalid == null) {
+                    firstInvalid = token
+                }
+            }
+            reduce {
+                val updated = (state.siteSplitEntries + valid).distinct()
+                state.copy(
+                    siteSplitEntries = updated,
+                    siteSplitInvalidEntry = firstInvalid,
+                )
+            }
+        }
+    }
+
+    fun removeSiteSplitEntry(entry: String) = intent {
+        reduce {
+            state.copy(siteSplitEntries = state.siteSplitEntries.filterNot { it == entry })
+        }
+    }
+
+    fun clearSiteSplitError() = intent {
+        if (state.siteSplitInvalidEntry != null) {
+            reduce { state.copy(siteSplitInvalidEntry = null) }
+        }
     }
 
     fun togglePackage(pkg: String, enabled: Boolean) = intent {
@@ -216,11 +274,15 @@ class SplitTunnelViewModel(
         val config = tunnel.getConfig()
         val included = config.`interface`.allIncludedApps.toSet()
         val excluded = config.`interface`.allExcludedApps.toSet()
+        val copiedSiteSplit = siteSplitTunnelRepository.getConfig(id)
         reduce {
             state.copy(
                 activeBehavior = splitBehaviorOf(included, excluded),
                 includedPackages = included,
                 excludedPackages = excluded,
+                siteSplitMode = copiedSiteSplit.mode,
+                siteSplitEntries = copiedSiteSplit.entries,
+                siteSplitInvalidEntry = null,
                 selectedCopySourceTunnelId = null,
             )
         }
