@@ -825,4 +825,25 @@
     <string name="widget_description">Connect and disconnect tunnels from your home screen</string>
     <string name="aether_warp">Aether WARP</string>
     <string name="aether_warp_desc">MASQUE HTTP/3 with WireGuard/AmneziaWG handshake helper</string>
+    <string name="split_tab_apps">Apps</string>
+    <string name="split_tab_sites">Sites &amp; IPs</string>
+    <string name="site_split_mode">Sites &amp; IPs mode</string>
+    <string name="site_split_mode_desc">Choose how traffic to specific domains, IPs, or subnets is routed</string>
+    <string name="site_split_all_label">Disabled</string>
+    <string name="site_split_all_desc">Use the tunnel\'s default routes without site/IP filtering</string>
+    <string name="site_split_include_label">Only listed sites &amp; IPs</string>
+    <string name="site_split_include_desc">Route only traffic to the listed domains, IPs, or CIDRs through the tunnel</string>
+    <string name="site_split_exclude_label">Bypass listed sites &amp; IPs</string>
+    <string name="site_split_exclude_desc">Send traffic to the listed domains, IPs, or CIDRs directly outside the tunnel</string>
+    <string name="site_split_include_list_title">Sites &amp; IPs to tunnel</string>
+    <string name="site_split_exclude_list_title">Sites &amp; IPs to bypass</string>
+    <string name="site_split_input_hint">example.com, 1.1.1.1, 10.0.0.0/8</string>
+    <string name="site_split_resolve_note">Domains are resolved to IP addresses when the tunnel starts</string>
+    <string name="site_split_invalid_entry">Invalid domain, IP, or CIDR: %1$s</string>
+    <string name="site_split_add">Add</string>
+    <string name="site_split_remove">Remove</string>
+    <string name="site_split_empty">No domains or IP addresses added yet</string>
+    <string name="site_split_type_domain">Domain</string>
+    <string name="site_split_type_ipv4">IPv4 / CIDR</string>
+    <string name="site_split_type_ipv6">IPv6 / CIDR</string>
 </resources>

@@ -612,4 +612,25 @@
     <string name="sections_and_more">%1$s и другое</string>
     <string name="state_on">Вкл.</string>
     <string name="state_off">Выкл.</string>
+    <string name="split_tab_apps">Приложения</string>
+    <string name="split_tab_sites">Сайты и IP</string>
+    <string name="site_split_mode">Режим для сайтов и IP</string>
+    <string name="site_split_mode_desc">Выберите, как маршрутизировать трафик к указанным доменам, IP-адресам и подсетям</string>
+    <string name="site_split_all_label">Отключено</string>
+    <string name="site_split_all_desc">Использовать маршруты туннеля по умолчанию без фильтрации по сайтам и IP</string>
+    <string name="site_split_include_label">Только указанные сайты и IP</string>
+    <string name="site_split_include_desc">Направлять через туннель только трафик к указанным доменам, IP и подсетям CIDR</string>
+    <string name="site_split_exclude_label">Исключить указанные сайты и IP</string>
+    <string name="site_split_exclude_desc">Направлять трафик к указанным доменам, IP и подсетям CIDR напрямую в обход туннеля</string>
+    <string name="site_split_include_list_title">Сайты и IP через туннель</string>
+    <string name="site_split_exclude_list_title">Сайты и IP в обход туннеля</string>
+    <string name="site_split_input_hint">example.com, 1.1.1.1, 10.0.0.0/8</string>
+    <string name="site_split_resolve_note">Домены преобразуются в IP-адреса при запуске туннеля</string>
+    <string name="site_split_invalid_entry">Некорректный домен, IP или CIDR: %1$s</string>
+    <string name="site_split_add">Добавить</string>
+    <string name="site_split_remove">Удалить</string>
+    <string name="site_split_empty">Домены и IP-адреса ещё не добавлены</string>
+    <string name="site_split_type_domain">Домен</string>
+    <string name="site_split_type_ipv4">IPv4 / CIDR</string>
+    <string name="site_split_type_ipv6">IPv6 / CIDR</string>
 </resources>
